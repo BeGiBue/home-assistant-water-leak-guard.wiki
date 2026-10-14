@@ -65,7 +65,7 @@ Unter:
 
 **Einstellungen → Geräte & Dienste → Integrationen → Wasserwächter → Konfigurieren**
 
-stehen drei Bereiche zur Verfügung:
+stehen unter anderem folgende Bereiche zur Verfügung:
 
 ### Messquellen
 
@@ -77,6 +77,15 @@ stehen drei Bereiche zur Verfügung:
 - hinzufügen
 - bearbeiten
 - entfernen
+- **Zurück zur Konfiguration** führt wieder ins Hauptmenü
+
+Beim Speichern bleibt der Konfigurator geöffnet:
+
+- Hinzufügen, Bearbeiten und Entfernen führen zurück zur Empfängerübersicht.
+- Messquellen und Experteneinstellungen führen zurück zur Hauptübersicht.
+- Das X oben links beendet den Options-Flow vollständig.
+
+Die Empfängerübersicht zeigt bewusst nur die vergebenen Anzeigenamen. Technische `notify.*`- und `device_tracker.*`-IDs werden dort nicht mehr ausgeschrieben.
 
 ### Experteneinstellungen
 
@@ -131,6 +140,66 @@ Englischer Fallback ist **Water Leak Guard**.
 
 ## Wichtiger Hinweis nach Änderungen
 
-Änderungen über die Konfiguration führen zu einem Reload der Integration.
+Konfigurationsbereiche verwenden die vorhandenen Update-/Reload-Pfade; reine Empfängeränderungen können live erfolgen, ohne laufende Detektionstimer zurückzusetzen.
 
 Bei einer HACS-Aktualisierung sollte Home Assistant vollständig neu gestartet werden, wenn HACS dies anfordert.
+
+## Low-Flow-Stabilität in den Expertenoptionen (F08)
+
+Low Flow hat zwei Aktivierungswege im Band **150 L/h ≤ Durchfluss < statische High-Schwelle** (standardmäßig 600 L/h):
+
+- **Lang anhaltender Low Flow:** Der normale 60-Minuten-Pfad bleibt das Sicherheitsnetz, auch bei wechselndem Verbrauch.
+- **Besonders gleichmäßiger Low Flow:** Standardmäßig aktiviert; Früherkennung nach 30 Minuten zusammenhängender bestätigter Low-Evidenz, wenn das letzte 15-Minuten-Fenster stabil ist.
+
+Gleichmäßigkeit ist ein zusätzlicher Hinweis auf einen offenen Wasserhahn, aber **keine Voraussetzung für Low-Flow-Erkennung**. Referenz ist der zeitgewichtete Median M. Die Toleranz beträgt `max(20 L/h, 0,10 × M)`. Mindestens 90 % der bestätigten Fensterzeit müssen innerhalb `M ± Toleranz` liegen. Median und Anteil werden nach bestätigter Intervalldauer gewichtet, nicht nach Anzahl der Reports. Das älteste Intervall wird an der Fenstergrenze anteilig gekürzt. Wie in F05 gehört die bestätigte Intervallzeit zum aktuellen gültigen Report; der erste Report einer neuen Kette liefert null Sekunden. Häufigere Reports erhalten kein zusätzliches Gewicht; die Abtastrate begrenzt weiterhin, welche tatsächlichen Schwankungen sichtbar sind.
+
+Jede echte Messung unter der Low-Schwelle löscht die Stabilitätsserie sofort, auch im Bereich 20–149 L/h und bei kurzen Ruhepausen. 15 Minuten stabil, 30 Sekunden Pause und weitere 15 Minuten stabil ergeben daher keinen Frühalarm. Der normale Low-Fortschritt folgt weiter seinen bestehenden Regeln. Erst **3 Minuten bestätigte Ruhe unter 20 L/h** setzen Low vollständig zurück: bei 179 Sekunden noch nicht, bei 180 Sekunden schon. Explizit gespeicherte Resetzeiten, etwa 7 Minuten, bleiben erhalten.
+
+High verwirft die Low-Stabilität; die bestehende Low/High-Übernahme bleibt erhalten. Unknown, unavailable und ungültige Werte unterbrechen die Stabilität. Der erste Report nach Rückkehr liefert null Sekunden Evidenz. Round7 erhält den normalen bestätigten Low-Fortschritt beim Ausfall derselben Quelle. Interne Ticks liefern keine Evidenz. Ungleichmäßigkeit beendet kein bereits ACTIVE Low; dafür gilt weiterhin die physische Ruhe-/Resetbedingung. Die Stabilitätshistorie ist flüchtig und wird nach Neustart neu aufgebaut; aktive Ereignisse werden unverändert wiederhergestellt.
+
+| Option | Standard |
+|---|---|
+| `low_stability_enabled` | aktiviert |
+| `low_stability_early_minutes` | 30 min |
+| `low_stability_window_minutes` | 15 min |
+| `low_stability_relative_percent` | 10 % |
+| `low_stability_absolute_lph` | 20 L/h |
+| `low_stability_required_percent` | 90 % |
+
+Bei aktivierter Stabilität muss das Fenster positiv und höchstens so lang wie die Früherkennung sein; die Früherkennung muss kürzer als die normale Low-Erkennungszeit sein. Bei deaktivierter Stabilität blockiert diese Zeitrelation das Speichern nicht. Gespeicherte Zeiten bleiben erhalten und werden beim Wiedereinschalten wieder geprüft. Toleranzen müssen positiv sein; der Anteil muss größer als 0 und höchstens 100 % sein. Es entstehen keine zusätzlichen HA-Entities.
+
+Nur fehlende Stabilitätszeiten werden für UI und Runtime gemeinsam abgeleitet: `Früherkennung = min(30, normale Low-Zeit / 2)` Minuten; `Fenster = min(15, resultierende Früherkennung / 2)` Minuten. Abgerundet wird auf die UI-Auflösung von 0,1 Minuten, mit einem Minimum von 0,1 Minuten. Eine explizite Früherkennungszeit wird bei einem fehlenden Fenster berücksichtigt; explizit gespeicherte Zeiten werden nie überschrieben. Bei der im UI zulässigen normalen Low-Zeit ab 1 Minute bleiben die abgeleiteten Zeiten gültig.
+
+| Normale Low-Zeit | Fehlender Früherkennungs-Default | Fehlender Fenster-Default |
+|---|---:|---:|
+| 10 min | 5 min | 2,5 min |
+| 20 min | 10 min | 5 min |
+| 30 min | 15 min | 7,5 min |
+| 60 min | 30 min | 15 min |
+
+## F04 V3 Upgrade und externe Quellen
+
+Die neue Burst-Basis beträgt für nicht gesetzte Werte 3.500 L/h; explizit
+gespeicherte Werte bleiben erhalten. Prüfe den Sicherheitsabstand zu normalem
+Maximalverbrauch. Beim Upgrade werden alte gemeinsame Lerndaten quarantänisiert;
+die effektive Burst-Schwelle kann sinken. Ein tatsächlicher Lern-Upgrade erzeugt
+einen HA-Repair-Hinweis. ACTIVE-Alarme, ACK, Empfänger und Optionen bleiben erhalten.
+Unter Configure können mehrere externe binary_sensor hinzugefügt und verwaltet
+werden. Shutoff-Beitrag je Quelle ist standardmäßig true, External-Reset-Recht
+je Empfänger false. Einzelheiten zu Migration, Home-Zone und defekten Sensoren:
+[F04 V3](F04-V3.md).
+
+## Upgrade auf Beta.3 und optionale Karte
+
+Die Veröffentlichung von 1.2.0-beta.3 installiert nichts in einem laufenden HA.
+Konfiguration und Store sichern, in HACS Beta-/Pre-release-Versionen aktivieren,
+Beta.3 herunterladen und HA neu starten. Danach installierte Version und neue
+Entität **Hydraulische Überwachung** am Integrationsgerät prüfen. Config Entry und
+Runtime-Datei nicht löschen, um eine Sperre zu umgehen.
+[Beta-Voraussetzungen](https://github.com/BeGiBue/homeassistant-water-leak-detection/blob/main/docs/BETA_1.2.0.md).
+
+Karte 0.1.0: JS aus dem Integrationsordner nach `<config>/www/` kopieren und
+`/local/water-leak-guard-card.js` manuell als JavaScript-Modul in den Dashboard-
+Ressourcen registrieren; Browser neu laden. Keine automatische Registrierung.
+[Anleitung und vorgeschlagene, noch fehlende ACK/Clear-Kommandos](https://github.com/BeGiBue/homeassistant-water-leak-detection/blob/main/docs/CARD.md).
+Den neuen Überwachungssensor vorerst separat in einer Standard-HA-Karte anzeigen.

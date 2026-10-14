@@ -1,24 +1,19 @@
 # Adaptives Lernen und Hydraulik
 
+> **Standhinweis:** Veröffentlichte Basis ist **1.0.3**. Aussagen zur statischen High-Flow-Schwelle (F02) beschreiben den Branch `feature/f02-static-high-flow` und sind noch **nicht Bestandteil von 1.0.3**.
+
+
 ## Ziel
 
 Haushalte unterscheiden sich stark.
 
-Ein statischer High-Flow-Grenzwert kann deshalb entweder:
+High Flow beginnt immer an der konfigurierten statischen Schwelle
+(Standard 600 L/h). Dauer und Volumen bestätigen den Alarm.
 
-- zu viele Fehlalarme erzeugen oder
-- bei sehr hohem normalem Verbrauch zu unempfindlich sein
-
-Der Wasserwächter kombiniert daher:
-
-- konservative feste Basisgrenzen
-- kontinuierliches Lernmodell
-- optional manuell bekanntes Maximum
-- hydraulische Plausibilitätsgrenzen
-
-Das Lernmodell beeinflusst **High Flow** und **Burst Leak**.
-
-Slow Leak und Low Flow bleiben bewusst fachlich statisch.
+Für Burst kombiniert der Wasserwächter feste Basisgrenzen, kontinuierliches
+Lernen, ein optional manuell bekanntes Maximum und hydraulische
+Plausibilitätsgrenzen. Das Lernmodell beeinflusst **Burst Leak**, nicht die
+High-Flow-Startschwelle. Slow Leak und Low Flow bleiben fachlich statisch.
 
 ---
 
@@ -45,15 +40,36 @@ Eine Episode wird ausgeschlossen, sobald sie als verdächtig gilt.
 Insbesondere ausgeschlossen:
 
 - aktiver Leckalarm
-- High-Flow-Monitoring
+- High-Flow-Monitoring im allgemeinen Lernpfad
 - Burst-Leak-Monitoring
 - Zeit mit aktivem High-Flow-Bypass
 
-## Warum auch High/Burst-Monitoring?
+## Warum auch High/Burst-Monitoring im allgemeinen Lernpfad?
 
 Das Lernmodell darf nicht warten, bis ein außergewöhnlicher Wert schon zum bestätigten Alarm geworden ist.
 
-Sonst könnte ein knapp vor der Bestätigung endendes gefährliches Ereignis als „normal“ gespeichert werden.
+Sonst könnte bereits ein einzelnes knapp vor der Bestätigung endendes gefährliches Ereignis als „normal“ gespeichert werden. Nur der separate Mehrfachbestätigungspfad darf saubere High-Episoden nachträglich zulassen.
+
+## Wiederholt bestätigte normale High-Episoden
+
+F04 V3 führt einen getrennten Langzeitkanal ein. High bleibt statisch: 600 L/h,
+45 Minuten ODER 500 Liter und fünf Minuten strikt unter 100 L/h als Standard.
+Nur vollständig beobachtete, sauber beendete High-MONITORING-Episoden mit Peak
+**unter der konfigurierten Burst-Basis** dürfen kandidieren. Drei unabhängige
+Episoden mit `max_peak <= min_peak × 1,15` bestätigen das erste Maximum. Jede
+spätere Erhöhung benötigt drei **neue** Episoden über dem bisherigen Maximum.
+Alte Bestätigungen liefern diese neuen Stimmen nicht. High-Peaks gelangen niemals
+in den Rolling-Sample-Pool und wirken nicht zusätzlich über dessen Faktor 1,8.
+
+Pending- und Audit-Historie verfallen nicht zeitlich. Nach Validierung,
+Identitätsprüfung, Deduplizierung und deterministischer Sortierung bleiben
+höchstens die neuesten 4096 Datensätze insgesamt; das separate bestätigte Maximum
+bleibt monoton erhalten. Originalzeitstempel und exakt gebundene F15-Berechtigungen
+bleiben erhalten. Bypass, Alarme, Burst/Rapid Rise und Messlücken schließen die
+Episode aus. Laufende Episoden bleiben flüchtig. Nach jedem Neustart ist zunächst
+die vollständige konfigurierte physische High-Ruhe neu zu bestätigen.
+Das Rolling-Modell mit 30-Tage-Fenster, P95 und Confidence bleibt für gewöhnliche
+Samples erhalten. Einzelheiten: [F04 V3](F04-V3.md).
 
 ## Warum Bypass-Zeiten nicht lernen?
 
@@ -172,19 +188,15 @@ Die Normalreferenz ist dann das Maximum aus:
 
 ---
 
-# 7. Adaptive High-Grenze
+# 7. Statische High-Grenze
 
-Basis:
-
-**600 L/h**
-
-Kandidat:
-
-`max(Basis; Normalreferenz × 1,20)`
-
-Diese Grenze darf aber nicht beliebig wachsen.
-
-Sie wird durch die hydraulische Plausibilität nach oben begrenzt.
+Standard: **600 L/h**, in Expertenoptionen konfigurierbar.
+High beginnt exakt hier mit MONITORING; Low endet strikt darunter.
+Lernen, manuelles Maximum und Hydraulik erhöhen High nicht.
+Dauer, Volumen, Quiet/Reset und Bypass bleiben unverändert.
+High-MONITORING bleibt im allgemeinen Lernpfad ausgeschlossen. Der separate
+Bestätigungspfad für normale High-Episoden verändert F02 nicht. Bypass und
+Alarmepisoden bleiben stets vom Lernen ausgeschlossen.
 
 ---
 
@@ -192,7 +204,7 @@ Sie wird durch die hydraulische Plausibilität nach oben begrenzt.
 
 Basis:
 
-**2000 L/h**
+**3500 L/h**
 
 Kandidat:
 
@@ -247,7 +259,7 @@ Die hydraulische Hülle verhindert:
 
 > „Sehr hoch wurde oft gesehen, also muss noch viel höher erst gefährlich sein.“
 
-Die adaptive High-Grenze reserviert außerdem Abstand zum Burst-Bereich.
+Die statische High-Grenze dient als High-Referenz für den Dynamic Burst Floor.
 
 ---
 
@@ -259,7 +271,7 @@ Home Assistant zeigt unter anderem:
 - Lernzuverlässigkeit
 - Lernabdeckung
 - Hydraulischer Referenzdurchfluss
-- Effektive High-Flow-Grenze
+- High-Flow-Schwelle
 - Effektive Burst-Leak-Grenze
 
 Das adaptive Verhalten soll dadurch nachvollziehbar bleiben und keine Blackbox sein.

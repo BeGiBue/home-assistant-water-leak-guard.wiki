@@ -46,7 +46,7 @@ Die Tests sind bewusst deterministisch und decken unter anderem ab:
 - Rückkehr-nach-Hause
 - Übersetzungs-/UI-Metadaten
 
-Der Stand vor dem ersten 0.3.0-Release wurde mit **94 Tests** erfolgreich geprüft.
+Der Stand vor dem ersten 0.3.0-Release wurde mit **94 Tests** erfolgreich geprüft. Die Release-Metadaten werden zusätzlich darauf geprüft, dass die Integration **nicht** als Home-Assistant-Helfer klassifiziert ist.
 
 ---
 
@@ -77,7 +77,7 @@ Workflows:
 - Validate
 - Hassfest
 - HACS
-- Publish 0.3.0
+- Publish 1.0.2
 
 ---
 
@@ -103,15 +103,17 @@ Deutsch wird erst innerhalb Home Assistant zu:
 
 ---
 
-# 6. Release 0.3.0
+# 6. Release 1.0.2
 
 Das Repository enthält:
 
 - `CHANGELOG.md`
-- `RELEASE_NOTES_0.3.0.md`
+- `RELEASE_NOTES_1.0.2.md`
 - manuellen Publish-Workflow
 
-Der Release-Workflow prüft die Manifest-Version und erzeugt den GitHub Release `0.3.0`.
+Der Release-Workflow prüft die Manifest-Version **und** `integration_type: "service"` und erzeugt den GitHub Release `1.0.2`.
+
+Der veröffentlichte 0.3.0-Tag enthielt noch `integration_type: "helper"`. Das wurde erst nach dem Tag auf `main` korrigiert. 1.0.0 war deshalb der erste stabile Release, der von Home Assistant als normale Integration und nicht als Helfer einsortiert wird.
 
 ---
 
@@ -142,5 +144,57 @@ Adaptives Lernen, Confidence, Hydraulik und Rapid-Rise-Burst.
 - verdächtige Episoden das Lernmodell erhöhen
 - ein Away-Gerät global quittieren kann
 - Slow und Low nur noch gemeinsam abschaltbar sind
+- die Integration im Manifest wieder als `helper` statt als normale `service`-Integration klassifiziert wird
 
 Diese Punkte sollten bei Änderungen an Engine, Manager oder Notifications immer als Regressionstests erhalten bleiben.
+
+
+## 1.0.1
+
+Version 1.0.1 verbessert die Verwaltung mehrerer Benachrichtigungsempfänger: Bereits eingerichtete Geräte werden während Einrichtung, Hinzufügen, Bearbeiten und Entfernen gemeinsam angezeigt. Sichtbar sind Anzeigename, Companion-Benachrichtigungsdienst und Device Tracker; interne IDs und Action-Tokens bleiben verborgen.
+
+
+## 1.0.2
+
+Version 1.0.2 behebt die Navigation im Home-Assistant-Konfigurator. Speichern beendet den Options-Flow nicht mehr, sondern führt zurück zum passenden Menü. Das Empfänger-Untermenü besitzt zusätzlich **Zurück zur Konfiguration**. Außerdem wurden sichtbare `\n\n`-Escape-Sequenzen in der Empfängerübersicht korrigiert und die Übersicht auf kompakte Anzeigenamen reduziert.
+
+
+# 9. Lizenz
+
+Das Projekt steht unter der **GNU Affero General Public License v3.0 only (AGPL-3.0-only)**.
+
+Die vollständigen Lizenzbedingungen stehen in der Datei `LICENSE` im Repository. Änderungen und Weitergabe bleiben unter den Bedingungen der AGPLv3; bei einer modifizierten netzwerkbasierten Bereitstellung muss der entsprechende Quellcode den Nutzern zugänglich gemacht werden.
+
+## Unveröffentlichte Korrekturrunde 1
+
+Die Paketversion bleibt 1.0.2; Korrekturen stehen unter `Unreleased` im Changelog.
+Release-Workflows validieren denselben unveränderlichen Commit, den sie als Release-Ziel
+verwenden. Vorhandene Tags müssen ebenfalls auf diesen Commit zeigen.
+Eine Freigabe/Veröffentlichung gehört nicht zu dieser Korrekturrunde. Das öffentliche Wiki
+bleibt bis zu einer gesondert autorisierten Synchronisation auf seinem bisherigen Stand.
+Aktuelle Testanzahl und lokale Validierungsergebnisse stehen im Abschlussbericht.
+
+## Veröffentlichte Beta.2 und Beta.3 – 14. Oktober 2026
+
+Beta.2 ist als `v1.2.0-beta.2` veröffentlicht: PR #15 (Bildmaterial/Karte 0.1.0)
+und PR #16 (MQTT-Setupgrenze). Beta.3 ist als `1.2.0-beta.3` veröffentlicht:
+PR #17 (separate hydraulische Überwachungsentität und konsistente Paketversion).
+Die damaligen Beta.2-Paketfelder standen noch auf Beta.1; Tags/Release-Namen und
+tatsächlich installierter Code sind zu unterscheiden.
+
+Beta.3-Feature-SHA: `2564843c2724970b3692714ed18dca5e92ce1f16`;
+Merge-/Release-SHA: `7e1e4e786710f060bc982ba461940da2dbc42697`, identischer Dateibaum.
+Je 1476 Softwaretests unter HA 2026.9.0/2026.9.4, 16 Statusfälle separat und
+Validate/Hassfest/HACS bestanden. Diese Ergebnisse sind keine physischen Tests.
+Am 14. Oktober 2026 bestätigte der Benutzer den erfolgreichen Neustart mit
+installierter Beta.3 und realem Hydrus: kein Fehlalarm oder Repair, 11 Sekunden
+Gesperrt, anschließend automatisch Aktiv, `verified_original_measurement`. Das
+ist kein von Codex selbst ausgeführter Hardwaretest und kein Nachweis aller
+Neustart-/MQTT-Ausfallfälle. Die Dauer ist kein garantierter Startwert.
+[Chronologie und Haushaltsprüfung](https://github.com/BeGiBue/homeassistant-water-leak-detection/blob/main/docs/BETA_1.2.0.md).
+
+Diese Runde aktualisiert nur Repository-Dokumentation/Wiki-Quellen; ein neuer
+Release ist nicht nötig. Der manuelle Workflow **Publish Wiki** synchronisiert
+`docs/wiki/` aus main. Die tatsächliche Veröffentlichung muss separat bestätigt
+werden; allein ein Merge aktualisiert das öffentliche Wiki nicht.
+Die früheren Release-/Korrekturrunden auf dieser Seite sind historischer Kontext.
